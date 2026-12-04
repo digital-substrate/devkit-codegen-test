@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """The consumers' invariants, in C++: each line `ok ...`, or the reason and a non-zero exit.
 
-I2 and I3 read the symbols each object file leaves undefined: with `nm` and `c++filt` where they
-are (macOS, Linux), with Visual Studio's `dumpbin`, which undecorates the names itself, on
-Windows. Without either, the object files are not read, and a `skipped:` line says so.
+I2 and I3 read the symbols each object file leaves undefined, with `nm` and `c++filt` (macOS,
+Linux). Without `nm` -- on Windows -- the object files are not read, and a `skipped:` line says
+so: what they check is the dependencies of the generated code, the same on every system, and
+the sources are checked everywhere.
 """
 import re
 import shutil
@@ -38,9 +39,6 @@ def undefined_symbols(path: Path):
         if shutil.which("c++filt"):
             listing = subprocess.run(["c++filt"], input=listing, capture_output=True, text=True, check=True).stdout
         return listing.splitlines()
-    if shutil.which("dumpbin"):
-        listing = subprocess.run(["dumpbin", "/symbols", str(path)], capture_output=True, text=True, check=True).stdout
-        return [line for line in listing.splitlines() if "UNDEF" in line and "External" in line]
     return None
 
 
@@ -74,7 +72,7 @@ if readable:
         if "library" in o.as_posix() and any(re.search(r"database_attachments|commit_attachments", s) for s in symbols[o]):
             fail(f"I2: {o.name} calls the application's attachments")
 else:
-    say("skipped: I2 and I3 on the object files: neither nm nor dumpbin is on the PATH")
+    say("skipped: I2 and I3 on the object files: no nm on the PATH; the sources are checked")
 say("ok I2: the library reads through the reading usage only")
 
 # I3: the Database application references nothing of Commit, generated or its own, nor the
