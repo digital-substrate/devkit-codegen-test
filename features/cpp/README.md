@@ -8,7 +8,7 @@ is answered by which directory it sits in.
 ```
 cpp/
   CMakeLists.txt     hand-written
-  run_test.sh        hand-written
+  run_test.py        hand-written
   src/contract.cpp   hand-written: the bridge's contract, seen by a developer
   generated/         kibo, and nobody else
 ```
@@ -39,5 +39,5 @@ From the repository root, after generating:
     cd features && python3 ../../kibo-project/kibo_project.py generate --target cpp
     cd ../.. && mkdir -p build && cd build && cmake .. && cmake --build . -j
 
-`run_test.sh` does the same and runs both programmes (`features_contract` only on this site's
+`run_test.py` does the same and runs both programmes (`features_contract` only on this site's
 own model).

@@ -13,9 +13,9 @@ features/
   kibo.toml            what is generated, and where
   features.dsm.json    deposited by kibo-project
 
-  cpp/          generated/            run_test.sh   CMakeLists.txt
-  python/       generated/features/   run_test.sh   tests/
-  typescript/   generated/src/        run_test.sh   test/
+  cpp/          generated/            run_test.py   CMakeLists.txt
+  python/       generated/features/   run_test.py   tests/
+  typescript/   generated/src/        run_test.py   test/
 ```
 
 **`generated/` is the only place kibo writes, and it is disposable.** Delete any of them, run
@@ -25,7 +25,7 @@ wrote this file?" is answered by which directory it sits in.
 ## Running it
 
     python3 ../../kibo-project/kibo_project.py generate
-    cpp/run_test.sh · python/run_test.sh · typescript/run_test.sh
+    python3 cpp/run_test.py · python3 python/run_test.py · python3 typescript/run_test.py
 
 **Any model, not only `all.dsm`.** `--definitions` takes a file or a folder of definitions: the C++
 test programme is generated from the model it is given, so it checks a real project's model as
@@ -35,7 +35,7 @@ declared default value, every default key. A model with pools gets stand-in impl
 Python and TypeScript suites are written against `all.dsm`.
 
     python3 ../../kibo-project/kibo_project.py generate --target cpp \
-        --definitions path/to/your/definitions && cpp/run_test.sh
+        --definitions path/to/your/definitions && python3 cpp/run_test.py
 
 | | what it proves |
 |---|---|
