@@ -9,8 +9,10 @@ const path = require("path");
 const ts = require(process.argv[2]);
 
 const root = path.resolve(process.argv[3]);
-const src = path.join(root, "src");
-const codegen = path.join(src, "_codegen") + path.sep;
+// Spelled as TypeScript spells a file name, with `/` on every system: on Windows, `path` writes `\`
+// and no source file would start with the folder.
+const src = path.join(root, "src").split(path.sep).join("/");
+const codegen = `${src}/_codegen/`;
 const config = ts.getParsedCommandLineOfConfigFile(path.join(root, "tsconfig.json"), {}, {
   ...ts.sys,
   onUnRecoverableConfigFileDiagnostic: (d) => { throw new Error(ts.flattenDiagnosticMessageText(d.messageText, "\n")); },

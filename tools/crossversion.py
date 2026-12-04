@@ -83,16 +83,20 @@ def build_server(kibo: Path) -> Path:
     step([sys.executable, "generate.py", "-c"], WORK / "src" / "service", env)
     step(["cmake", "-S", str(WORK / "src"), "-B", str(WORK / "build"), f"-DREPO_VIPER={VIPER}",
           "-DCMAKE_BUILD_TYPE=Release"], WORK)
-    step(["cmake", "--build", str(WORK / "build"), "-j", "--target", "service_server"], WORK)
-    return WORK / "build" / "service" / "service_server"
+    step(["cmake", "--build", str(WORK / "build"), "--config", "Release", "-j", "--target", "service_server"], WORK)
+    # A multi-configuration generator (Visual Studio) puts the program in a folder per configuration.
+    base = WORK / "build" / "service"
+    candidates = (base / "service_server", base / "service_server.exe", base / "Release" / "service_server.exe")
+    return next((p for p in candidates if p.exists()), candidates[0])
 
 
 def clients() -> list[tuple[str, list[str], Path, dict[str, str], list[str]]]:
     service = ROOT / "service"
     typescript = service / "typescript"
+    tsc = str(typescript / "node_modules" / ".bin" / ("tsc.cmd" if os.name == "nt" else "tsc"))
     if not (typescript / "build" / "client.js").exists():
-        step(["./node_modules/.bin/tsc", "-p", "generated/tsconfig.json"], typescript)
-        step(["./node_modules/.bin/tsc", "src/client.ts", "--outDir", "build", "--module", "nodenext",
+        step([tsc, "-p", "generated/tsconfig.json"], typescript)
+        step([tsc, "src/client.ts", "--outDir", "build", "--module", "nodenext",
               "--target", "es2022", "--moduleResolution", "nodenext", "--types", "node"], typescript)
     python_env = {**os.environ, "PYTHONPATH": str(service / "python" / "generated")}
     return [

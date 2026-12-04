@@ -60,6 +60,7 @@ import argparse
 import os
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -103,9 +104,136 @@ def result(output: str) -> str:
     return f"passes, no recognised summary ({lines[-1][:28]})" if lines else "silent"
 
 
-def run(command, directory):
-    r = subprocess.run(command, cwd=directory, capture_output=True, text=True)
+def run(command, directory, env=None):
+    try:
+        r = subprocess.run([str(c) for c in command], cwd=directory, env=env, capture_output=True, text=True)
+    except OSError as e:                                # not found, or not a program this system runs
+        return 1, f"{command[0]}: {e}\n"
     return r.returncode, r.stdout + r.stderr
+
+
+# Windows runs no `run_test.sh`: there each test's steps run from here, cmake, the built programs,
+# this Python and the site's node tools, the script staying the reference wherever bash is. What
+# needs a Unix tool (nm, c++filt, a Unix socket) is not run, and the verdict says so.
+WINDOWS = os.name == "nt"
+BUILD = HERE / "build"
+
+
+def program(directory: str, name: str) -> Path:
+    """A program cmake built: in a folder per configuration under a multi-configuration
+    generator (Visual Studio), else in the folder of its CMakeLists."""
+    base = BUILD / directory
+    candidates = (base / "Release" / f"{name}.exe", base / f"{name}.exe", base / name)
+    return next((p for p in candidates if p.exists()), candidates[0])
+
+
+def call(command, directory=HERE, pythonpath=None):
+    env = {**os.environ, "PYTHONPATH": str(pythonpath)} if pythonpath else None
+    return lambda: run(command, directory, env)
+
+
+def build(*targets):
+    return lambda: run_all(call(["cmake", "-S", HERE, "-B", BUILD]),
+                           call(["cmake", "--build", BUILD, "--config", "Release", "--parallel", "--target", *targets]),
+                           quiet=True)
+
+
+def run_all(*steps, quiet=False):
+    """Each step in turn, as `set -e` runs them: the first that fails ends the test. A quiet step
+    shows its output only when it fails, as the scripts send cmake's to /dev/null."""
+    output = ""
+    for step in steps:
+        code, out = step()
+        if code:
+            return code, output + out
+        output += "" if quiet else out
+    return 0, output
+
+
+def with_server(port, client):
+    """The service's server listening on a local port while the client runs."""
+    def go():
+        server = subprocess.Popen([str(program("service/cpp", "service_server")), "-a", "localhost", "-p", str(port)],
+                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        try:
+            time.sleep(1)
+            return client()
+        finally:
+            server.kill()
+            server.wait()
+    return go
+
+
+def same_reads():
+    """consumers I4: the library reads the same from a Database and from a Commit state."""
+    code, database = run([program("consumers/cpp", "consumers_database_app")], HERE)
+    if code:
+        return code, database
+    code, commit = run([program("consumers/cpp", "consumers_commit_app")], HERE)
+    if code:
+        return code, commit
+    if not database.strip():
+        return 1, "FAIL I4: the library read nothing\n"
+    if database != commit:
+        return 1, f"FAIL I4: the reads differ\n{database}---\n{commit}"
+    return 0, f"ok I4: the library reads the same from a Database and from a Commit state ({len(database.splitlines())} documents)\n"
+
+
+def tsc(directory: Path):
+    """The site's own TypeScript compiler, as `./node_modules/.bin/tsc` in the scripts."""
+    return directory / "node_modules" / ".bin" / "tsc.cmd"
+
+
+def node_test(directory: Path):
+    tests = sorted(str(p.relative_to(directory)) for p in (directory / "test").glob("*.mjs"))
+    return run_all(call([tsc(directory), "-p", "generated/tsconfig.json"], directory),
+                   call(["node", "--test", *tests], directory))
+
+
+def native(site: str, language: str):
+    """A site's test for one language, without bash: (code, output, what is not run), or None
+    when none of it runs without bash."""
+    directory = HERE / site / language
+    generated = directory / "generated"
+    python = sys.executable
+    if language == "cpp":
+        if site == "features":
+            own = (generated / "features_demo_data.hpp").exists()
+            targets = ["features_test", *(["features_contract"] if own else [])]
+            return (*run_all(build(*targets), *([call([program("features/cpp", "features_contract")])] if own else []),
+                             call([program("features/cpp", "features_test")])), None)
+        single = {"namespaces": ("topology_test", []), "crossing": ("crossing_test", []),
+                  "compat-1.2": ("compat_read", [HERE / "compat-1.2" / "Compat-1.2.cdb"])}
+        if site in single:
+            target, arguments = single[site]
+            return (*run_all(build(target), call([program(f"{site}/cpp", target), *arguments])), None)
+        if site == "service":
+            client = call([program("service/cpp", "service_client"), "-a", "localhost", "-p", "54327"])
+            return (*run_all(build("service_server", "service_client"), with_server(54327, client)),
+                    "over TCP, not the Unix socket the script uses")
+        if site == "consumers":
+            return (*run_all(build("consumers_database_app", "consumers_commit_app"), same_reads),
+                    "I1 to I3 need grep and nm")
+    if language == "python":
+        if site == "features":
+            return (*run([python, "-m", "unittest", "discover", "tests"], directory,
+                         {**os.environ, "PYTHONPATH": str(generated)}), None)
+        if site in ("namespaces", "crossing"):
+            tests = sorted((directory / "test").glob("*.py"))
+            return (*run_all(*[call([python, t, generated], directory, generated) for t in tests]), None)
+        if site == "service":
+            client = call([python, "src/client.py", "localhost", "54328"], directory, generated)
+            return (*run_all(build("service_server"), with_server(54328, client)), None)
+    if language == "typescript":
+        if site in ("features", "namespaces", "crossing"):
+            return (*node_test(directory), None)
+        if site == "service":
+            return (*run_all(call([tsc(directory), "-p", "generated/tsconfig.json"], directory),
+                             call([tsc(directory), "src/client.ts", "--outDir", "build", "--module", "nodenext",
+                                   "--target", "es2022", "--moduleResolution", "nodenext", "--types", "node"], directory),
+                             build("service_server"),
+                             with_server(54329, call(["node", "build/client.js", "localhost", "54329"], directory))), None)
+    return None
 
 
 def main() -> int:
@@ -120,6 +248,7 @@ def main() -> int:
 
     sites = [arguments.site] if arguments.site else list(SITES)
     failures = []
+    not_run = []
 
     for site in sites:
         print(f"\n── {site}")
@@ -146,7 +275,18 @@ def main() -> int:
                 print(f"   {GREY}{language:11} no test{RESET}")
                 continue
 
-            code, output = run(["./run_test.sh"], script.parent)
+            note = None
+            if WINDOWS:
+                done = native(site, language)
+                if done is None:
+                    print(f"   {GREY}{language:11} not run: its run_test.sh needs bash{RESET}")
+                    not_run.append(f"{site}/{language}")
+                    continue
+                code, output, note = done
+                if note:
+                    not_run.append(f"{site}/{language} ({note})")
+            else:
+                code, output = run(["./run_test.sh"], script.parent)
             if code:
                 print(f"   {RED}{language:11} FAILED{RESET}")
                 for line in output.splitlines()[-8:]:
@@ -230,6 +370,8 @@ def main() -> int:
         failures.append("template model")
 
     print()
+    if not_run:
+        print(f"{GREY}not run on Windows, or only in part: {', '.join(not_run)}{RESET}")
     if failures:
         print(f"{RED}{len(failures)} failure(s): {', '.join(failures)}{RESET}")
         return 1
