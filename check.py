@@ -48,6 +48,11 @@ of names; each target's output judged ok, refused explicitly, or silently wrong,
 outputs, so it runs only on request (`--edge-names`): when kibo's naming, a pack's reserved names
 or the validation it declares change.
 
+Read order, `tools/read_order.py`: no expression of the generated C++ or of the runtime reads a
+stream twice -- two reads in one call or one braced list, or a read in a pack expansion, whose
+order MSVC does not keep where clang and gcc do. A round trip catches that only under MSVC; this
+refuses the shape on every platform.
+
 None of the six proves that a developer of the target audience finds the output usable.
 `pip install` and `tsc --strict` in an outside consumer are tested by hand for now, not here.
 """
@@ -202,6 +207,17 @@ def main() -> int:
             failures.append("edge names")
     else:
         print(f"   {GREY}skipped: --edge-names runs it, when naming or a pack's reserved names change{RESET}")
+
+    # Read order: each read of a stream in its own statement, in the generated C++ and in the
+    # runtime it calls. Read from what the sites above rendered; the runtime skipped, and said
+    # so, when it is not at hand.
+    print("\n── read order")
+    code, output = run([sys.executable, "tools/read_order.py"], HERE)
+    for line in output.splitlines():
+        colour = GREEN if line.startswith("ok") else (GREY if line.startswith("skipped") else RED)
+        print(f"   {colour}{line.rstrip()}{RESET}")
+    if code not in (0, 2):
+        failures.append("read order")
 
     # Template Model 1 to 2: every value a Model 1 template reads, through Model 2; each change
     # must be one the documentation lists. Skipped, and said so, without a kibo 1.2 jar.

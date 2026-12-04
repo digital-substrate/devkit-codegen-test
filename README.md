@@ -25,7 +25,16 @@ that walks the generated surface to find what is wrong with it:
 
 `templates/` holds the laboratory's own features — the generator's tests (`TestApp`, `Test`,
 `TestBridges`), added to the template pack's selection — and `tools/` the checks that are not a
-site: the feature selection, the comparison of two renderings, the call across versions.
+site: the feature selection, the comparison of two renderings, the call across versions, the
+order of reads.
+
+`tools/read_order.py` refuses any expression of the generated C++, or of the runtime it calls,
+that reads a stream twice: two reads in one call or one braced list, or a read in a pack
+expansion. C++ leaves the arguments of a call unsequenced, and MSVC evaluates a braced list that
+calls a constructor right to left for class-type arguments, where clang and gcc go left to right:
+a structure read as `return {read(...), read(...)};` gets its fields swapped under MSVC only. The
+round trips catch that on Windows alone; this check refuses the shape on every platform, and
+`read_order.py <path>` applies it to any C++ tree.
 
 And one check guards the wire across lines: `tools/crossversion.py` builds the 1.2 line's
 `service` (this repository's and the template pack's `LTS-1.2` branches, a kibo 1.2 jar, the
