@@ -12,7 +12,7 @@ compat-1.2/
   Compat-1.2.cdb           the database -- written once, committed, opened read-only
   write_1_2.py             how the database was written, under a 1.2 runtime
   kibo.toml                renders the C++; Python and TypeScript not yet
-  cpp/   generated/  src/read.cpp  run_test.sh  CMakeLists.txt
+  cpp/   generated/  src/read.cpp  run_test.py  CMakeLists.txt
 ```
 
 ## Why each piece is the way it is

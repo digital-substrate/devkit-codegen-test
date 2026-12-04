@@ -100,13 +100,15 @@ Or one site, one language at a time:
 ```bash
 cd features
 python3 ../../kibo-project/kibo_project.py generate     # as its kibo.toml declares
-cpp/run_test.sh                                          # builds the C++ under ../build
-python/run_test.sh
-typescript/run_test.sh                                   # needs `npm install` once
+python3 cpp/run_test.py                                  # builds the C++ under ../build
+python3 python/run_test.py
+python3 typescript/run_test.py                           # needs `npm install` once
 ```
 
-Each language directory holds a `run_test.sh`; those of `service/` start the C++ server
-themselves. `CMakeLists.txt` skips a site cleanly when its generated sources are missing, so
+Each language directory holds a `run_test.py`; those of `service/` start the C++ server
+themselves. They are Python, with nothing of a Unix shell, and run on macOS, Linux and Windows
+alike (`python` there); `tools/testing.py` holds what they share. What one cannot run on a
+system, it says in a `skipped:` line, which `check.py` lists. `CMakeLists.txt` skips a site cleanly when its generated sources are missing, so
 a fresh clone configures without errors.
 
 ## License

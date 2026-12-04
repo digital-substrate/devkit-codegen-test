@@ -8,8 +8,8 @@ A pool generates its declaration and its remote edge; the behaviour is yours.
 `PlayerModel_Pool.hpp` declare. They were named after `FunctionPoolBridges`, an artefact the
 new templates no longer produce, and renamed for what they now implement.
 
-`run_test.sh` builds both programmes, raises the server on a local socket, runs the client
-against it, and cleans up.
+`run_test.py` builds both programmes, raises the server on a local socket (over TCP on
+Windows), runs the client against it, and cleans up.
 
 ## The client links more than it should
 

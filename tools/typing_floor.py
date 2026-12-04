@@ -71,17 +71,10 @@ def floor_interpreter(floor: str) -> Path | None:
 
 
 def run_tests(site: str, interpreter: Path) -> tuple[bool, str]:
-    """The site's python/run_test.sh, with `python3` meaning the floor's interpreter."""
-    with tempfile.TemporaryDirectory(prefix="python-floor-") as shim:
-        # A script, not a symlink: a venv's interpreter finds its venv from the path it is
-        # called by, so a link elsewhere would lose dsviper.
-        launcher = Path(shim) / "python3"
-        launcher.write_text(f'#!/bin/sh\nexec "{interpreter}" "$@"\n')
-        launcher.chmod(0o755)
-        env = {**os.environ, "PATH": f"{shim}{os.pathsep}{os.environ['PATH']}"}
-        script = LAB / site / "python" / "run_test.sh"
-        out = subprocess.run(["bash", str(script)], cwd=script.parent, env=env,
-                             capture_output=True, text=True)
+    """The site's python/run_test.py, run by the floor's interpreter: it starts every Python it
+    needs as itself."""
+    script = LAB / site / "python" / "run_test.py"
+    out = subprocess.run([str(interpreter), str(script)], cwd=script.parent, capture_output=True, text=True)
     tail = (out.stdout + out.stderr).strip().splitlines()
     return out.returncode == 0, (tail[-1] if tail else "")
 

@@ -20,8 +20,8 @@ sources.
 ```
 consumers/
   definitions/Store/   kibo.toml
-  cpp/      commit-app/ database-app/ (generated/, src/)   library/src/   common/   run_test.sh
-  python/   commit-app/ database-app/ (generated/)   library/src/   apps/   fixture.py   code_names.py   run_test.sh
+  cpp/      commit-app/ database-app/ (generated/, src/)   library/src/   common/   run_test.py
+  python/   commit-app/ database-app/ (generated/)   library/src/   apps/   fixture.py   code_names.py   run_test.py
 ```
 
 **`generated/` is kibo's; `src/`, `common/` and `apps/` are the developer's.** Both applications

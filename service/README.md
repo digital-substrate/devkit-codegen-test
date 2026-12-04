@@ -11,9 +11,9 @@ Generated from the template pack, the sibling `kibo-template-viper` checkout (or
 service/
   definitions/  kibo.toml
 
-  cpp/          generated/   src/   run_test.sh   CMakeLists.txt
-  python/       generated/service/  src/client.py  run_test.sh
-  typescript/   generated/src/      src/client.ts  run_test.sh
+  cpp/          generated/   src/   run_test.py   CMakeLists.txt
+  python/       generated/service/  src/client.py  run_test.py
+  typescript/   generated/src/      src/client.ts  run_test.py
 ```
 
 **`generated/` is kibo's; `src/` is the developer's.** That line is the point of this site.
@@ -26,9 +26,9 @@ generate on your behalf.
 One C++ server, three clients. The protocol does not know the language of its ends, and that
 is what is being checked.
 
-    cpp/run_test.sh          C++ client ↔ C++ server, over an AF_LOCAL socket
-    python/run_test.sh       Python client ↔ the same C++ server, over TCP
-    typescript/run_test.sh   TypeScript client ↔ the same C++ server, over TCP
+    cpp/run_test.py          C++ client ↔ C++ server, over an AF_LOCAL socket (TCP on Windows)
+    python/run_test.py       Python client ↔ the same C++ server, over TCP
+    typescript/run_test.py   TypeScript client ↔ the same C++ server, over TCP
 
 Each prints the same four lines: a scalar call, a struct call, a key created through an
 attachment pool, and the document read back.

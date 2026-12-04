@@ -11,9 +11,9 @@ Generated from `../templates`.
 namespaces/
   definitions/  kibo.toml  check.py
 
-  cpp/          generated/   src/   run_test.sh   CMakeLists.txt
-  python/       generated/topology/  test/   run_test.sh
-  typescript/   generated/src/       test/   run_test.sh
+  cpp/          generated/   src/   run_test.py   CMakeLists.txt
+  python/       generated/topology/  test/   run_test.py
+  typescript/   generated/src/       test/   run_test.py
 ```
 
 **`generated/` is kibo's; `src/` is the developer's.** The six files in `cpp/src` carry no
@@ -24,9 +24,9 @@ line the generator does not cross.
 
 ## What the tests prove
 
-    cpp/run_test.sh          the library links and the generated programme runs
-    python/run_test.sh       28 assertions on the rendered package
-    typescript/run_test.sh   4 assertions: two namespaces declare the same name, neither moved
+    cpp/run_test.py          the library links and the generated programme runs
+    python/run_test.py       28 assertions on the rendered package
+    typescript/run_test.py   4 assertions: two namespaces declare the same name, neither moved
 
 The TypeScript check is the smallest statement of why this whole line exists. Where the
 previous pack wrote `ModelA_Colour` and `ModelB_Colour` — a flattening that hides the clash
