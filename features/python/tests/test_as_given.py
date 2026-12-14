@@ -11,6 +11,7 @@ import features
 from features import containers as c
 from features.demo import data
 from features._codegen.container import _as_given
+from features._codegen.proxy import wrap
 
 GENERATED = [cls for module in (c, data) for cls in vars(module).values()
              if inspect.isclass(cls) and cls.__module__ == module.__name__
@@ -43,6 +44,31 @@ class TestAsGiven(unittest.TestCase):
                         self.assertEqual(taken, dsviper.Value.create(outer, unwrapped), cls.__name__)
                         compared += 1
         self.assertGreater(compared, 0, "dsviper took no generated object as it is: nothing was compared")
+
+    def test_what_dsviper_takes_as_it_is_in_a_field_is_what_unwrapping_builds(self):
+        fuzzer = dsviper.Fuzzer(features.definitions())
+        compared = 0
+        for _ in range(20):
+            for cls in GENERATED:
+                type_ = cls.type()
+                if type_.type_code() != "struct" or not _as_given(type_):
+                    continue
+                value = dsviper.ValueStructure.cast(fuzzer.fuzz(type_))
+                given, unwrapped = {}, {}
+                for field in type_.fields():
+                    element = value.at(field.name())
+                    unwrapped[field.name()] = element
+                    given[field.name()] = wrap(element)
+                taken = built(type_, given)
+                if taken is not None:
+                    self.assertEqual(taken, dsviper.Value.create(type_, unwrapped), cls.__name__)
+                    compared += 1
+        self.assertGreater(compared, 0, "dsviper took no structure as it is: nothing was compared")
+
+    def test_a_structure_is_read_field_by_field(self):
+        self.assertTrue(_as_given(data.StructureS.type()))
+        self.assertFalse(_as_given(data.StructureVariantKeys.type()))
+        self.assertFalse(_as_given(data.StructureU.type()))
 
     def test_an_xarray_read_through_its_protocol_is_another_value(self):
         value = c.XArray_of_double([1.0, 2.0])
